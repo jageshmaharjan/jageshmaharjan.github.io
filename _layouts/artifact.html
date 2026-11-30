@@ -134,7 +134,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
 .prose > table { display: block; overflow-x: auto; }
 .prose th { text-align: left; font: 600 11.5px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); padding: 10px 14px; white-space: nowrap; }
 .prose td { padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; color: var(--ink-2); max-width: 36ch; }
-.prose td code { font-size: .82em; white-space: nowrap; }
+.prose td code { font-size: .82em; }
 .prose tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 
 /* takeaway callouts: paragraphs written as ***Bold.** rest* */
@@ -142,7 +142,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line)); border-radius: 12px; padding: 14px 18px; color: var(--ink-2);
 }
-.prose p.takeaway em { font-style: normal; }
+.prose p.takeaway > em { font-style: normal; }
 .prose p.takeaway > em > strong:first-child { color: var(--accent); display: block; font-family: var(--display); font-size: 1.05rem; margin-bottom: 2px; }
 .prose blockquote { margin-left: 0; margin-right: 0; padding: 14px 18px; border-radius: 12px; background: var(--pp-soft); border: 1px solid color-mix(in srgb, var(--pp) 30%, transparent); }
 .prose blockquote p { margin: 0; color: var(--ink-2); }
@@ -197,6 +197,83 @@ code.g-mp, .g.g-mp { color: var(--mp); background: var(--mp-soft); }
 .costbar .stages b { color: var(--ink); }
 .costbar .note { font: 500 12px/1.5 var(--mono); color: var(--muted); margin-top: 10px; }
 
+/* ---------- memory bars ---------- */
+.membars { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.membars .cap { font: 600 12px/1.4 var(--mono); color: var(--muted); }
+.mrow { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 4px 14px; align-items: center; }
+.mrow .lbl { font-size: 14px; color: var(--ink); font-weight: 600; line-height: 1.3; }
+.mrow .lbl small { display: block; font: 500 11.5px/1.3 var(--mono); color: var(--muted); }
+.track { position: relative; height: 30px; background: var(--surface-2); border-radius: 7px; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font: 600 12px/1 var(--mono); color: #fff; white-space: nowrap; }
+.fill.bad { background: repeating-linear-gradient(135deg, var(--mp) 0 8px, color-mix(in srgb, var(--mp) 75%, var(--surface)) 8px 16px); }
+.fill.z1 { background: var(--pp); } .fill.hs { background: var(--dp); } .fill.fs { background: var(--tp); }
+.mrow .why { grid-column: 2; font-size: 12.5px; color: var(--muted); }
+.budget { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink); }
+.axisrow { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 14px; }
+.ticks { position: relative; height: 18px; font: 500 11px/1 var(--mono); color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); }
+.ticks b { position: absolute; transform: translateX(-50%); color: var(--ink); top: 0; white-space: nowrap; font-weight: 600; }
+
+/* ---------- device mesh ---------- */
+.mesh { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); display: grid; gap: 6px; }
+.mesh-row { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 8px; align-items: center; }
+.quad { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; padding: 6px; border-radius: 12px; background: var(--tp-soft); }
+.quad-h { grid-column: 1 / -1; font: 600 11.5px/1.3 var(--mono); color: var(--tp); padding: 2px 4px; }
+.rep-links { display: grid; grid-template-columns: 34px repeat(4, minmax(0,1fr)); gap: 8px 12px; padding-inline: 6px; }
+.rep-links span { text-align: center; font: 600 11.5px/1.2 var(--mono); color: var(--dp); }
+.rep-links span::before { content: "↕ "; }
+
+/* ---------- one sharded parameter ---------- */
+.shardviz { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); display: grid; gap: 6px; }
+.shardviz .cap { font: 600 12px/1.4 var(--mono); color: var(--muted); margin-bottom: 4px; }
+.srow { display: grid; grid-template-columns: minmax(120px, 170px) 24px minmax(0,1fr); gap: 10px; align-items: center; }
+.srow .blk { background: var(--tp); color: #fff; font: 600 12.5px/1 var(--mono); padding: 13px 10px; text-align: center; border-radius: 6px; }
+.srow:nth-of-type(odd) .blk { background: color-mix(in srgb, var(--tp) 78%, var(--ink)); }
+.srow .to { color: var(--muted); text-align: center; }
+.srow .who { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; color: var(--ink-2); }
+.srow .who b { color: var(--ink); }
+.srow .who .rep { color: var(--dp); }
+
+/* ---------- overlap timeline ---------- */
+.timeline { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); overflow-x: auto; }
+.timeline .cap { font: 600 12px/1.4 var(--mono); color: var(--muted); margin-bottom: 10px; }
+.lanes { display: grid; grid-template-columns: 76px .8fr repeat(4, minmax(78px, 1fr)) .6fr; gap: 6px 3px; min-width: 560px; align-items: center; }
+.lanes .ln { font: 600 11.5px/1 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.lanes .c, .lanes .a { font: 600 12px/1 var(--mono); padding: 12px 6px; border-radius: 6px; text-align: center; white-space: nowrap; }
+.lanes .c { background: var(--pp-soft); color: var(--pp); }
+.lanes .a { background: var(--tp-soft); color: var(--tp); }
+.lanes .a.exposed { background: var(--mp-soft); color: var(--mp); }
+.lanes .more { color: var(--muted); text-align: center; }
+
+/* ---------- unit lifecycle ---------- */
+.flow2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.flow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); display: grid; gap: 0; align-content: start; }
+.flow-h { font-family: var(--display); font-weight: 700; font-size: 16px; margin-bottom: 10px; }
+.flow-h small { display: block; font: 500 11.5px/1.3 var(--mono); color: var(--muted); }
+.st { font-size: 13.5px; line-height: 1.4; padding: 8px 12px; border-radius: 8px; color: var(--ink-2); }
+.st + .st { margin-top: 18px; position: relative; }
+.st + .st::before { content: ""; position: absolute; left: 22px; top: -16px; height: 14px; border-left: 2px solid var(--line); }
+.st.state { border: 1px dashed var(--line); font-family: var(--mono); font-size: 12.5px; }
+.st.op { display: flex; gap: 10px; align-items: baseline; font-weight: 500; }
+.st.op i { font-style: normal; font-weight: 700; }
+.st.sh { background: var(--tp-soft); color: var(--tp); }
+.st.cp { background: var(--pp-soft); color: var(--pp); }
+.st.rp { background: var(--dp-soft); color: var(--dp); }
+.st.fr { background: var(--surface-2); color: var(--muted); }
+
+/* ---------- topology comparison ---------- */
+.topo { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.topo > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); display: grid; gap: 10px; align-content: start; }
+.topo h4 { margin: 0; font-family: var(--display); font-size: 17px; }
+.topo h4 small { display: block; font: 500 11.5px/1.3 var(--mono); color: var(--muted); }
+.chips { display: grid; gap: 4px; padding: 6px; border-radius: 10px; background: var(--tp-soft); }
+.chips.c8 { grid-template-columns: repeat(8, minmax(0,1fr)); }
+.chips.c4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.chips span { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; text-align: center; font: 600 12px/1 var(--mono); padding: 9px 0; }
+.replink { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); text-align: center; font: 600 11px/1 var(--mono); color: var(--dp); }
+.topo ul { margin: 0; padding-left: 1.1em; font-size: 13.5px; }
+.topo li { color: var(--ink-2); }
+
 footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
 
 @media (max-width: 980px) {
@@ -212,6 +289,14 @@ footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border
   body { font-size: 15.5px; }
   .gpu-map { grid-template-columns: minmax(0,1fr); }
   .spec, .map-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mrow, .axisrow { grid-template-columns: minmax(0,1fr); }
+  .axisrow > :first-child { display: none; }
+  .mrow .why { grid-column: 1; }
+  .quad { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .rep-links { display: none; }
+  .srow { grid-template-columns: minmax(0,1fr); }
+  .srow .to { display: none; }
+  .flow2, .topo { grid-template-columns: minmax(0,1fr); }
   .p2p { padding: 8px 0; }
   .p2p .arrow { transform: rotate(90deg); }
 }
@@ -227,12 +312,9 @@ footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border
   <div class="eyebrow"><span>{{ page.date | date: "%-d %B %Y" }}</span>{% if page.kicker %}<span>{{ page.kicker }}</span>{% endif %}</div>
   <h1>{% if page.display_title %}{{ page.display_title }}{% else %}{{ page.title }}{% endif %}</h1>
   {% if page.lede %}<p class="lede">{{ page.lede }}</p>{% endif %}
-  <div class="axes">
-    <span class="axis tp"><i>TP</i>Tensor parallel · splits each layer's weights</span>
-    <span class="axis pp"><i>PP</i>Pipeline parallel · splits the layer stack</span>
-    <span class="axis dp"><i>DP</i>Data parallel · full copies, different batches</span>
-    <span class="axis mp"><i>MP</i>Model parallel · TP × PP, one whole copy</span>
-  </div>
+  {% if page.axes %}<div class="axes">
+    {% for a in page.axes %}<span class="axis {{ a.c }}"><i>{{ a.tag }}</i>{{ a.text }}</span>
+    {% endfor %}</div>{% endif %}
 </section>
 
 <div class="shell">
@@ -292,11 +374,15 @@ footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border
     t.parentNode.insertBefore(w, t); w.appendChild(t);
   });
 
-  // Colour every process-group name by its axis
+  // Colour every process-group / mesh-axis name by its axis (map comes from the post's front matter)
+  var groups = {{ page.groups | jsonify }} || {};
+  var names = Object.keys(groups).sort(function (a, b) { return b.length - a.length; });
   var axisOf = function (s) {
-    var m = s.match(/^(tp|pp|dp|mp|dp_cp)_pg\b/);
-    if (!m) return null;
-    return m[1] === 'dp_cp' ? 'dp' : m[1];
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (s === n || s.indexOf(n + ' {') === 0) return groups[n];
+    }
+    return null;
   };
   prose.querySelectorAll('code').forEach(function (c) {
     if (c.closest('pre')) return;
@@ -305,10 +391,9 @@ footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border
   });
   prose.querySelectorAll('td').forEach(function (td) {
     var t = td.textContent.trim();
-    var a = axisOf(t);
-    if (a && td.children.length === 0 && /^[a-z_]+$/.test(t)) {
+    if (td.children.length === 0 && groups.hasOwnProperty(t)) {
       td.innerHTML = ''; var s = document.createElement('span');
-      s.className = 'g g-' + a; s.textContent = t; td.appendChild(s);
+      s.className = 'g g-' + groups[t]; s.textContent = t; td.appendChild(s);
     }
   });
 

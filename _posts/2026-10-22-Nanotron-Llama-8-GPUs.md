@@ -5,6 +5,12 @@ kicker: "nanotron · config_test_8xh100.yaml"
 lede: "The model as nanotron actually builds it: a graph of pipeline blocks, each cut across tensor-parallel ranks, replicated across data-parallel replicas. Then everything that happens inside one training_step, how checkpoints are written, and how to adapt the whole thing to a new corpus."
 date: 2026-10-22
 layout: artifact
+axes:
+  - {c: tp, tag: TP, text: "Tensor parallel · splits each layer's weights"}
+  - {c: pp, tag: PP, text: "Pipeline parallel · splits the layer stack"}
+  - {c: dp, tag: DP, text: "Data parallel · full copies, different batches"}
+  - {c: mp, tag: MP, text: "Model parallel · TP × PP, one whole copy"}
+groups: {tp_pg: tp, pp_pg: pp, dp_pg: dp, mp_pg: mp, dp_cp_pg: dp}
 tags: [Distributed Training, LLM, Nanotron, Tensor Parallel, Pipeline Parallel, Data Parallel]
 header:
   image: "/images/cover.jpg"
@@ -48,7 +54,7 @@ Every shape below is computed from this test config. File references point into 
 <p class="formula">global rank = pp_rank·4 + dp_rank·2 + tp_rank</p>
 
 
-***One replica is four GPUs, not one.** Numbers in the boxes are *global ranks* (what `torchrun` puts in `RANK`); the small line is the rank's coordinate in the `(pp, dp, tp)` matrix. A data-parallel replica (dp_rank 0) is global ranks {0,1,4,5}: two pipeline stages, each a tensor-parallel pair. tp_pg carries the all-reduce / reduce-scatter inside every layer; pp_pg carries hidden states between stages; dp_pg carries the gradient all-reduce once per step. `mp_pg` (TP × PP for a fixed dp) is what gradient clipping reduces over.*
+***One replica is four GPUs, not one.** Numbers in the boxes are <em>global ranks</em> (what `torchrun` puts in `RANK`); the small line is the rank's coordinate in the `(pp, dp, tp)` matrix. A data-parallel replica (dp_rank 0) is global ranks {0,1,4,5}: two pipeline stages, each a tensor-parallel pair. tp_pg carries the all-reduce / reduce-scatter inside every layer; pp_pg carries hidden states between stages; dp_pg carries the gradient all-reduce once per step. `mp_pg` (TP × PP for a fixed dp) is what gradient clipping reduces over.*
 
 Concretely, when `torchrun --nproc_per_node=8` starts, each process reads `RANK` and asks the matrix for its coordinates (`get_local_ranks`, `context.py:151`). Global rank 5 learns it is `pp_rank 1, dp_rank 0, tp_rank 1`: it will build layers 8–11 and the *upper half* of the vocabulary, consume the same batches as ranks 0, 1 and 4, and average gradients with rank 7. See the table below for all eight.
 
