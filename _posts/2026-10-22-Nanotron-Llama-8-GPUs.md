@@ -3,7 +3,7 @@ title: "How a Llama is Spread over 8 GPUs and Trained One Step at a Time"
 display_title: 'How a Llama is spread over <span class="dp">8 GPUs</span> and trained one step at a time'
 kicker: "nanotron · config_test_8xh100.yaml"
 lede: "The model as nanotron actually builds it: a graph of pipeline blocks, each cut across tensor-parallel ranks, replicated across data-parallel replicas. Then everything that happens inside one training_step, how checkpoints are written, and how to adapt the whole thing to a new corpus."
-date: 2026-12-01
+date: 2026-10-22
 layout: artifact
 tags: [Distributed Training, LLM, Nanotron, Tensor Parallel, Pipeline Parallel, Data Parallel]
 header:
