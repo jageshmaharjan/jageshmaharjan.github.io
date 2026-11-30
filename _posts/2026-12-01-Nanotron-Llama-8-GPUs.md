@@ -1,61 +1,52 @@
 ---
 title: "How a Llama is Spread over 8 GPUs and Trained One Step at a Time"
+display_title: 'How a Llama is spread over <span class="dp">8 GPUs</span> and trained one step at a time'
+kicker: "nanotron · config_test_8xh100.yaml"
+lede: "The model as nanotron actually builds it: a graph of pipeline blocks, each cut across tensor-parallel ranks, replicated across data-parallel replicas. Then everything that happens inside one training_step, how checkpoints are written, and how to adapt the whole thing to a new corpus."
 date: 2026-12-01
+layout: artifact
 tags: [Distributed Training, LLM, Nanotron, Tensor Parallel, Pipeline Parallel, Data Parallel]
 header:
   image: "/images/cover.jpg"
 excerpt: "Nanotron, 3D parallelism (TP × PP × DP), training step, checkpointing, tokenizer for log data"
 ---
 
-`nanotron` · `config_test_8xh100.yaml`
+<div class="spec">
+<div><span>Model</span><b>Llama · 12 layers · H 1024</b></div>
+<div><span>Attention</span><b>16 q-heads · 4 kv-heads · d 64</b></div>
+<div><span>FFN / vocab</span><b>I 4096 · V 49 152</b></div>
+<div><span>Micro-batch</span><b>B 4 × S 2048 tokens</b></div>
+<div><span>Parallelism</span><b>dp 2 · tp 2 · pp 2 = 8 GPUs</b></div>
+<div><span>Per step</span><b>4 micro-batches/replica · 65 536 tokens</b></div>
+</div>
 
-The model as nanotron actually builds it — a graph of pipeline blocks, each cut across tensor-parallel ranks, replicated across data-parallel replicas — followed by everything that happens inside one `training_step`. Every shape below is computed from the test config; file references point into `nanotron/src/nanotron/`.
-
-| Model | Attention | FFN / vocab | Micro-batch | Parallelism | Per step |
-|----|----|----|----|----|----|
-| Llama · 12 layers · H 1024 | 16 q-heads · 4 kv-heads · d 64 | I 4096 · V 49 152 | B 4 × S 2048 tokens | dp 2 · tp 2 · pp 2 = 8 GPUs | 4 micro-batches/replica · 65 536 tokens |
-
-- Tensor parallel — splits a layer's weights between 2 GPUs
-- Pipeline parallel — splits the layer stack between 2 stages
-- Data parallel — 2 full copies, different batches
-
-**Contents**
-
-- **Setup** — The 8-GPU layout · Reading rank numbers · Process groups
-- **A · Model** — Two-line forward · Block graph · PipelineBlock · PP assignment · TP inside a layer · Sharded loss · Init, tying, DDP
-- **B · Step** — 1F1B schedule · Grad sync · Clip, loss, optimizer · Step flow
-- **C · Checkpoints** — Folder & who writes · Resume order
-- **D · Base model** — What it computes · What it is not · Place in the pipeline
-- **E · New corpus** — Reuse or train a tokenizer · Dataset design · Tokenizer: built & measured · Mix, size, evaluate
-- **Ref** — Config → mechanism
+Every shape below is computed from this test config. File references point into `nanotron/src/nanotron/`.
 
 ## The 8-GPU layout
 
 `ParallelContext` (`parallel/context.py:62-120`) lays the 8 ranks out as a matrix with axes `(ep, pp, dp, cp, tp)` — expert and context parallel are 1 here — and then carves process groups out of it by slicing along one axis. Every collective in the model runs on one of these groups, so the picture below is the whole communication topology.
 
-```text
-                        pp_rank 0                                           pp_rank 1
-                 embedding + layers 0–7                        layers 8–11 + norm + lm_head + loss
-          + - - - - - - - - - - - - - - - - - +               + - - - - - - - - - - - - - - - - - +
-          :┌─────────────┐     ┌─────────────┐:               :┌─────────────┐     ┌─────────────┐:
-dp_rank 0 :│   rank 0    ├─────┤   rank 1    │:──────────────►:│   rank 4    ├─────┤   rank 5    │:
-          :│ pp0·dp0·tp0 │tp_pg│ pp0·dp0·tp1 │:  pp_pg · P2P  :│ pp1·dp0·tp0 │tp_pg│ pp1·dp0·tp1 │:
-          :│    heads    │     │    heads    │: hidden_states :│    vocab    │     │    vocab    │:
-          :│     0–7     │     │    8–15     │:[2048, 4, 1024]:│  0–24 575   │     │24 576–49 151│:
-          :└──────┬──────┘     └──────┬──────┘:     bf16      :└──────┬──────┘     └──────┬──────┘:
-          :       │ dp_pg             │       :               :       │ dp_pg             │       :
-          :┌──────┴──────┐     ┌──────┴──────┐:               :┌──────┴──────┐     ┌──────┴──────┐:
-dp_rank 1 :│   rank 2    ├─────┤   rank 3    │:──────────────►:│   rank 6    ├─────┤   rank 7    │:
-          :│ pp0·dp1·tp0 │tp_pg│ pp0·dp1·tp1 │:               :│ pp1·dp1·tp0 │tp_pg│ pp1·dp1·tp1 │:
-          :│    heads    │     │    heads    │:               :│    vocab    │     │    vocab    │:
-          :│     0–7     │     │    8–15     │:               :│  0–24 575   │     │24 576–49 151│:
-          :└─────────────┘     └─────────────┘:               :└─────────────┘     └─────────────┘:
-          + - - - - - - - - - - - - - - - - - +               + - - - - - - - - - - - - - - - - - +
+<div class="gpu-map">
+<div class="stage">
+<div class="stage-h">pp_rank 0<b>embedding + layers 0–7</b></div>
+<div class="replica"><span class="dp-tag">dp_rank 0</span><div class="pair"><div class="gpu"><b>rank 0</b><span>pp0·dp0·tp0</span><small>heads 0–7</small></div><div class="gpu"><b>rank 1</b><span>pp0·dp0·tp1</span><small>heads 8–15</small></div></div></div>
+<div class="replica"><span class="dp-tag">dp_rank 1</span><div class="pair"><div class="gpu"><b>rank 2</b><span>pp0·dp1·tp0</span><small>heads 0–7</small></div><div class="gpu"><b>rank 3</b><span>pp0·dp1·tp1</span><small>heads 8–15</small></div></div></div>
+</div>
+<div class="p2p"><div><div class="arrow">→</div>P2P<br>hidden_states<br>[2048, 4, 1024]<br>bf16</div></div>
+<div class="stage">
+<div class="stage-h">pp_rank 1<b>layers 8–11 + norm + lm_head + loss</b></div>
+<div class="replica"><span class="dp-tag">dp_rank 0</span><div class="pair"><div class="gpu"><b>rank 4</b><span>pp1·dp0·tp0</span><small>vocab 0–24 575</small></div><div class="gpu"><b>rank 5</b><span>pp1·dp0·tp1</span><small>vocab 24 576–49 151</small></div></div></div>
+<div class="replica"><span class="dp-tag">dp_rank 1</span><div class="pair"><div class="gpu"><b>rank 6</b><span>pp1·dp1·tp0</span><small>vocab 0–24 575</small></div><div class="gpu"><b>rank 7</b><span>pp1·dp1·tp1</span><small>vocab 24 576–49 151</small></div></div></div>
+</div>
+</div>
+<div class="map-legend">
+<div><span class="g g-tp">tp_pg</span>{0,1} {2,3} {4,5} {6,7}. The shaded pairs.</div>
+<div><span class="g g-pp">pp_pg</span>{0,4} {1,5} {2,6} {3,7}. Across the arrow.</div>
+<div><span class="g g-dp">dp_pg</span>{0,2} {1,3} {4,6} {5,7}. Same position, other replica.</div>
+<div><span class="g g-mp">mp_pg</span>{0,1,4,5} {2,3,6,7}. One whole model.</div>
+</div>
+<p class="formula">global rank = pp_rank·4 + dp_rank·2 + tp_rank</p>
 
-global rank = pp_rank·4 + dp_rank·2 + tp_rank
-tp_pg {0,1}{2,3}{4,5}{6,7}     dp_pg {0,2}{1,3}{4,6}{5,7}
-pp_pg {0,4}{1,5}{2,6}{3,7}     mp_pg {0,1,4,5}{2,3,6,7}
-```
 
 ***One replica is four GPUs, not one.** Numbers in the boxes are *global ranks* (what `torchrun` puts in `RANK`); the small line is the rank's coordinate in the `(pp, dp, tp)` matrix. A data-parallel replica (dp_rank 0) is global ranks {0,1,4,5}: two pipeline stages, each a tensor-parallel pair. tp_pg carries the all-reduce / reduce-scatter inside every layer; pp_pg carries hidden states between stages; dp_pg carries the gradient all-reduce once per step. `mp_pg` (TP × PP for a fixed dp) is what gradient clipping reduces over.*
 
@@ -173,19 +164,18 @@ This is why the collator could hand global rank 4 a `TensorPointer(group_rank=0)
 
 `build_model` (`models/base.py:185-240`) walks the block list with a cumulative cost and advances to the next stage when the running total passes `total · (rank+1) / pp`. Costs come from `get_block_compute_costs()` (`llama.py:938`):
 
-```text
-cumulative compute cost
-(decoder layer = 4·heads·d·H + 3·I·H = 16.8M · lm_head = V·H = 50.3M · others 0)
+<div class="costbar">
+<div class="bar">
+<div class="seg s0" style="flex:16.8">0</div><div class="seg s0" style="flex:16.8">1</div><div class="seg s0" style="flex:16.8">2</div><div class="seg s0" style="flex:16.8">3</div><div class="seg s0" style="flex:16.8">4</div><div class="seg s0" style="flex:16.8">5</div><div class="seg s0" style="flex:16.8">6</div><div class="seg s0" style="flex:16.8">7</div><div class="seg s1" style="flex:16.8">8</div><div class="seg s1" style="flex:16.8">9</div><div class="seg s1" style="flex:16.8">10</div><div class="seg s1" style="flex:16.8">11</div><div class="seg s2" style="flex:50.3">lm_head</div>
+<div class="cut" title="threshold: total / 2"></div>
+</div>
+<div class="stages">
+<div><b>pp_rank 0</b> · layers 0–7 · 8 × 16.8M = 134M</div>
+<div><b>pp_rank 1</b> · layers 8–11 + lm_head · 4 × 16.8M + 50.3M = 118M</div>
+</div>
+<p class="note">decoder layer = 4·heads·d·H + 3·I·H = 16.8M · lm_head = V·H = 50.3M · others 0. The black line is total / 2; the cut falls after the first block that crosses it (layer 7).</p>
+</div>
 
-                                     ▼
-┌────┬────┬────┬────┬────┬────┬────┬────┬────┬────┬────┬────┬──────────────┐
-│             layers 0 – 7              │   layers 8 – 11   │   lm_head    │
-└────┴────┴────┴────┴────┴────┴────┴────┴────┴────┴────┴────┴──────────────┘
-└───────────── pp_rank 0 ──────────────┘ └─────────── pp_rank 1 ───────────┘
-            8 × 16.8M = 134M                  4 × 16.8M + 50.3M = 118M
-
-▼ threshold: total / 2 → cut after the first block that crosses it (layer 7)
-```
 
 `model.input_pp_rank = 0`, `model.output_pp_rank = 1` — the two numbers the collator uses to decide who gets inputs and who gets labels.
 
