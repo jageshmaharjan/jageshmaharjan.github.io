@@ -48,15 +48,17 @@ I work in two main streams. The first is meeting core business metrics: modellin
 <div>
 <h3>Software Engineer and Machine Learning Engineer</h3>
 <div class="org">ShopBack (Ecommerce Enabler Pvt. Ltd)</div>
-<div class="stack"><span>PyTorch</span><span>TensorFlow</span><span>DDP · FSDP</span><span>Qwen multi-modal</span><span>FastAPI</span><span>Airflow</span><span>BentoML</span><span>MLflow</span><span>PySpark</span><span>PyFlink</span><span>Kafka</span></div>
+<p class="summary">I build and run the ML systems behind recommendations, personalisation, image search and catalogue enrichment, end to end: data modelling and A/B experiments, distributed training on multi-GPU clusters, and low-latency, high-throughput serving in production.</p>
+<div class="stack"><span>PyTorch</span><span>TensorFlow</span><span>DDP · FSDP</span><span>Qwen multi-modal</span><span>vLLM</span><span>FastAPI</span><span>Airflow</span><span>BentoML</span><span>MLflow</span><span>PySpark</span><span>PyFlink</span><span>Kafka</span></div>
 <ul>
-<li><b>Model optimisation.</b> Quantisation and mixed-precision inference to cut GPU memory and raise throughput; CUDA Graphs to remove kernel-launch overhead in autoregressive decoding; batched multi-modal preprocessing to keep GPUs saturated under load.</li>
-<li><b>Distributed training and fine-tuning.</b> Multi-GPU training with DDP and FSDP; adapted and served Qwen-family multi-modal models in production; automated train → evaluate → deploy pipelines with Airflow, MLflow and BentoML.</li>
-<li><b>Multi-modal LLM image search.</b> Qwen multi-modal embeddings for first-stage retrieval and Qwen multi-modal re-rankers for second-stage relevance, serving current-generation models at scale.</li>
-<li><b>Four-stage recommendation system.</b> Sequential SKU embeddings, Flink feature aggregation for temporal features, a vector-DB retrieval stage, and a ranking model with a transformer user tower and a sequential item tower.</li>
-<li><b>Page-level personalisation.</b> Thompson-sampling multi-armed bandits, learning to rank, GRU4Rec and Attention4Rec, with online training pipelines.</li>
-<li><b>Multi-tenancy migration.</b> Re-architected the system to cut resource cost and deployment time per country; Redis to Redis Cluster; RDS Postgres to Aurora Postgres with horizontal partitioning; Terraform and Kubernetes with SRE.</li>
-<li><b>Pricing elasticity.</b> Shopper segmentation by shopping behaviour and pricing-model simulation.</li>
+<li><b>Model optimisation (quantisation).</b> Post-training quantisation to shrink models before serving: INT8 W8A8 with llm-compressor (per-channel static weights, per-token dynamic activations, LM head kept in full precision), FP16/BF16 mixed precision, and dropping components a workload doesn't use, such as the vision tower for text-only extraction. The result is a smaller GPU memory footprint and more room for KV cache.</li>
+<li><b>Inference optimisation (vLLM).</b> Serving LLMs with vLLM: continuous batching sized to the GPU (rolling batch 8 → 32), prefix caching so about 75% of prompt tokens are never recomputed, and n-gram speculative decoding for about 1.9× requests per second with p99 latency roughly halved and no accuracy loss. Structured JSON output with xgrammar, CUDA Graphs to remove per-step kernel-launch overhead in the decode loop, PyTorch Profiler traces of the whole request path to remove GIL-bound CPU overhead, and batched multi-modal preprocessing to keep GPUs saturated. <a href="{% post_url 2026-11-30-Self-Hosting-Gemma3-Receipts %}">Read the write-up</a>.</li>
+<li><b>Distributed training and fine-tuning.</b> Trained recommendation and embedding models on multi-GPU clusters with DDP and FSDP, using data and model parallelism to fit larger models and shorten training cycles. Adapted and served Qwen-family multi-modal models for catalogue tagging and retrieval. Built automated train → evaluate → deploy pipelines with Airflow, MLflow and BentoML, covering training, testing and CI/CD.</li>
+<li><b>Multi-modal LLM image search.</b> A multi-stage image search: Qwen multi-modal embeddings for first-stage retrieval and Qwen multi-modal re-rankers for second-stage relevance, in a retrieve-then-rerank architecture serving current-generation models at scale. Qwen LLMs also enrich catalogue items with tags, through prompt engineering and structured-output and function-calling patterns.</li>
+<li><b>Four-stage recommendation system.</b> Large-scale data exploration and distribution analysis; a sequential SKU embedding model; a Flink pipeline that aggregates temporal features; a retrieval stage on a vector database; and a ranking model with a transformer user tower and a sequential item tower. Trained with distributed data parallelism and served through an asynchronous online prediction pipeline.</li>
+<li><b>Page-level personalisation.</b> Thompson-sampling multi-armed bandits to balance exploration and exploitation, data sampling from Gaussian, binomial and Bernoulli distributions, and learning-to-rank, GRU4Rec and Attention4Rec models with online training pipelines.</li>
+<li><b>Multi-tenancy migration.</b> Re-architected the platform to cut resource cost and deployment time per country. With SRE and DevOps on AWS (Terraform, Kubernetes): moved standalone Redis to Redis Cluster, ran real-time schema migrations with Flyway, and migrated RDS Postgres to Aurora Postgres with horizontal partitioning.</li>
+<li><b>Pricing elasticity.</b> Segmented shoppers by shopping behaviour and simulated pricing models to estimate how demand responds to price.</li>
 </ul>
 </div>
 </div>
@@ -66,12 +68,14 @@ I work in two main streams. The first is meeting core business metrics: modellin
 <div>
 <h3>Software Engineer and Machine Learning Engineer</h3>
 <div class="org">Delvify Singapore</div>
-<div class="stack"><span>Kubeflow</span><span>Kubernetes</span><span>Horovod</span><span>TensorFlow</span><span>transformers</span><span>TensorRT</span><span>FastAPI</span><span>Celery · RabbitMQ</span><span>Postgres</span><span>Airflow</span></div>
+<p class="summary">I built the backend services and the NLP and vision models behind an e-commerce AI product, and the backend, speech recognition and NLP stack for the Dobby project, from model fine-tuning to optimised serving on Kubernetes.</p>
+<div class="stack"><span>Kubeflow</span><span>Kubernetes</span><span>Docker</span><span>Horovod</span><span>TensorFlow</span><span>Keras</span><span>transformers</span><span>TensorRT</span><span>OpenCV</span><span>FastAPI</span><span>Celery · RabbitMQ</span><span>Postgres</span><span>Airflow</span></div>
 <ul>
-<li><b>E-commerce backend and NLP.</b> Fine-tuned BERT for NER, semantic search and sentence embeddings, and Inception for image-to-image search, served through TF-Serving with similarity-search indexing.</li>
-<li><b>Inference optimisation.</b> TensorRT precision calibration (FP16/INT8), kernel auto-tuning and engine benchmarking before deployment.</li>
-<li><b>Dobby backend, ASR and NLP.</b> FastAPI microservices, MySQL scaling, Celery and RabbitMQ background tasks, BERT-based text search, and speech recognition with DeepSpeech.</li>
-<li><b>Event streaming.</b> A tag-container feature that streams user events through Kafka, with CI/CD on GitHub Actions.</li>
+<li><b>NLP for e-commerce search.</b> Fine-tuned BERT for named-entity recognition, semantic text search and sentence embeddings, deployed through TF-Serving with similarity-search indexing.</li>
+<li><b>Image-to-image search.</b> Fine-tuned Inception on a custom vision dataset and served it through TF-Serving.</li>
+<li><b>Inference optimisation.</b> Optimised models with TensorRT before deployment: FP16/INT8 precision calibration, kernel auto-tuning and engine benchmarking.</li>
+<li><b>Backend services.</b> FastAPI microservices with Postgres as the structured store and Celery with RabbitMQ for message queuing; a tag-container feature that streams user events through Kafka; CI/CD on GitHub Actions.</li>
+<li><b>Dobby project.</b> FastAPI microservices, a master–slave MySQL setup for scaling, Celery and RabbitMQ background tasks, text search on BERT sentence embeddings, and automatic speech recognition with DeepSpeech, each served as a model endpoint.</li>
 </ul>
 </div>
 </div>
@@ -81,11 +85,13 @@ I work in two main streams. The first is meeting core business metrics: modellin
 <div>
 <h3>Machine Learning / Deep Learning Engineer</h3>
 <div class="org">Shenzhen WaiDao (whyd.com · maybe.io)</div>
-<div class="stack"><span>TensorFlow</span><span>Keras</span><span>Deeplearning4j</span><span>OpenCV</span><span>Stanford CoreNLP</span><span>MPI · OpenMP</span><span>Hadoop · Spark</span></div>
+<p class="summary">I built the NLP, speech and voice-biometrics models for a language-teaching system, from language understanding and question answering to speech recognition and speaker verification.</p>
+<div class="stack"><span>TensorFlow</span><span>Keras</span><span>Deeplearning4j</span><span>OpenCV</span><span>Stanford CoreNLP</span><span>AllenNLP</span><span>gRPC</span><span>MPI · OpenMP</span><span>Hadoop · Spark</span></div>
 <ul>
-<li><b>Language teaching system.</b> BERT ensembled with a CRF for domain, intent and entity; a bidirectional LSTM attention network for question answering with AllenNLP; a language model with beam search, and gRPC for streaming audio.</li>
-<li><b>Speech to text and NLU.</b> Attention-based LSTM models on word2vec features for speech recognition, slot filling, intent detection and domain classification.</li>
-<li><b>Speaker recognition.</b> MFCC feature extraction, GMM with a universal background model, and a multi-layer CNN on audio features.</li>
+<li><b>Language teaching system.</b> BERT for language representation on GLUE and on company data (domain, intent and entity), ensembled with a CRF; a bidirectional LSTM attention network for question answering with AllenNLP; a production language model with beam search, and gRPC for streaming audio signals.</li>
+<li><b>Speech to text.</b> An attention-based LSTM model with word2vec embeddings as input features.</li>
+<li><b>Language understanding.</b> Slot filling, intent detection and domain classification with attention-based LSTM models on word2vec features.</li>
+<li><b>Speaker recognition.</b> MFCC feature extraction, pre-processing and transformation of audio signals; a Gaussian mixture model with a universal background model for classification; and a multi-layer CNN on audio features.</li>
 </ul>
 </div>
 </div>
@@ -95,8 +101,10 @@ I work in two main streams. The first is meeting core business metrics: modellin
 <div>
 <h3>Teaching Assistant</h3>
 <div class="org">Tsinghua University · Prof. Ling Feng</div>
+<p class="summary">Teaching assistant for Prof. Ling Feng's course on Distributed Database Management Systems during my master's at Tsinghua.</p>
 <ul>
-<li>Supported course projects and demos, and graded assignments for Distributed Database Management Systems.</li>
+<li>Guided students through course projects, project presentations and demos.</li>
+<li>Graded assignments for Distributed Database Management Systems.</li>
 </ul>
 </div>
 </div>
@@ -106,10 +114,12 @@ I work in two main streams. The first is meeting core business metrics: modellin
 <div>
 <h3>ERP and Business Intelligence Consultant</h3>
 <div class="org">Agile Solution Pvt. Ltd · Microsoft partner</div>
-<div class="stack"><span>SQL Server 2008/2012</span><span>SSIS · SSAS</span><span>Dynamics NAV</span><span>Jet Reports</span></div>
+<p class="summary">As a software developer at a Microsoft partner, I built ERP and business-intelligence applications on Microsoft Dynamics NAV and SQL Server, including a system for the Government of Nepal.</p>
+<div class="stack"><span>SQL Server 2008/2012</span><span>SSIS · SSAS</span><span>Dynamics NAV 2008/2012/2015</span><span>Jet Reports</span></div>
 <ul>
-<li><b>Subsidy management system</b> for the Government of Nepal, managing financial data and disbursing subsidies to vendors.</li>
-<li><b>HR and payroll system</b> covering HR, payroll and financial management, including taxation.</li>
+<li><b>Subsidy management system.</b> An information management system for the Government of Nepal that manages financial data and disburses subsidies to vendors, built on Microsoft Dynamics NAV and SQL Server 2008.</li>
+<li><b>HR and payroll system.</b> HR management, payroll and financial management, including the taxation system, built on Microsoft Dynamics NAV and SQL Server 2008.</li>
+<li><b>Business intelligence.</b> Data integration and analysis with SQL Server Integration Services and Analysis Services, and reporting with Jet Reports.</li>
 </ul>
 </div>
 </div>
