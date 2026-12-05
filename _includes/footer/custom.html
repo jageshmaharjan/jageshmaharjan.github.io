@@ -1,3 +1,13 @@
 <!-- start custom footer snippets -->
+<script>
+  // Open the scrollable header image at its middle, where the people are
+  (function () {
+    var hero = document.querySelector('.page__hero:not(.page__hero--overlay)');
+    var img = hero && hero.querySelector('.page__hero-image');
+    if (!img) return;
+    var center = function () { hero.scrollTop = (hero.scrollHeight - hero.clientHeight) / 2; };
+    if (img.complete) center(); else img.addEventListener('load', center);
+  })();
+</script>
 
 <!-- end custom footer snippets -->

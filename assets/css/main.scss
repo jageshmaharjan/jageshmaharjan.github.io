@@ -7,9 +7,13 @@
 @import "minimal-mistakes/skins/{{ site.minimal_mistakes_skin | default: 'default' }}"; // skin
 @import "minimal-mistakes"; // main partials
 
-// Keep header images to a banner strip so the post list is visible on first load
+// Show header images in a fixed-height window; scroll inside it to see the whole photo
+.page__hero:not(.page__hero--overlay) {
+  max-height: clamp(320px, 60vh, 640px);
+  overflow-y: auto;
+}
+
 .page__hero-image {
-  height: clamp(160px, 30vh, 320px);
-  object-fit: cover;
-  object-position: center;
+  display: block;
+  height: auto;
 }
