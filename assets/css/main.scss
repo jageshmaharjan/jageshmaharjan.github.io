@@ -6,3 +6,10 @@
 
 @import "minimal-mistakes/skins/{{ site.minimal_mistakes_skin | default: 'default' }}"; // skin
 @import "minimal-mistakes"; // main partials
+
+// Keep header images to a banner strip so the post list is visible on first load
+.page__hero-image {
+  height: clamp(160px, 30vh, 320px);
+  object-fit: cover;
+  object-position: center;
+}
