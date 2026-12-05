@@ -2,7 +2,7 @@
 title: "Self-hosting Gemma 3 12B for Receipt Extraction"
 display_title: 'Self-hosting <span class="dp">Gemma 3 12B</span> for receipt extraction'
 kicker: "Gemma 3 12B · vLLM · Amazon SageMaker"
-lede: "Seven months of fixes, in the order we hit them: quantization, structured-output traps, a two-hour outage, routing, a second region, and the one-line change that nearly doubled throughput."
+lede: "Three months of fixes, in the order we hit them: quantization, structured-output traps, a two-hour outage, routing, a second region, and the one-line change that nearly doubled throughput."
 date: 2026-11-30
 layout: artifact
 axes:
@@ -20,14 +20,14 @@ excerpt: "Serving a quantized Gemma 3 12B on SageMaker: structured-output failur
 
 We serve a quantized Gemma 3 12B on Amazon SageMaker to read shopping receipts. A receipt's OCR text goes in. A strict, schema-shaped JSON comes out: the header, payments, line items, discounts, and categories. Each receipt runs through a chain of six prompts, and every one of them uses structured output.
 
-It started as a notebook in May 2026. By December it was serving production traffic in two AWS regions, at roughly 100,000 requests an hour at peak. This post covers each problem we hit, in the order we hit it, and what fixed it.
+It started as a notebook in September 2026. By December it was serving production traffic in two AWS regions, at roughly 100,000 requests an hour at peak. This post covers each problem we hit, in the order we hit it, and what fixed it.
 
 ## The short version
 
 | When (2026) | Problem | Fix |
 |---|---|---|
-| May | Hugging Face `transformers` serving was slow and ran out of GPU memory | INT8 W8A8 quantization, text tower only, served with vLLM in the SageMaker LMI container |
-| Jun | Structured output failed inside the engine (`424`) | Pinned container and vLLM versions; the client sends the JSON schema |
+| Sep | Hugging Face `transformers` serving was slow and ran out of GPU memory | INT8 W8A8 quantization, text tower only, served with vLLM in the SageMaker LMI container |
+| Early Oct | Structured output failed inside the engine (`424`) | Pinned container and vLLM versions; the client sends the JSON schema |
 | 30 Oct | 100% of a burst failed with `KeyError` inside the rolling batch | Upgraded the LMI image (vLLM 0.31) |
 | 5 Nov | A streamed request looped forever and took the endpoint down for about 2 hours | Fixed the output formatter; rejected `stream: true` |
 | 5–11 Nov | Structured decoding wrote whitespace until it hit `max_tokens` | Engine-level `disable_any_whitespace`; gateway streaming bug fixed by a LiteLLM upgrade |
@@ -43,7 +43,7 @@ It started as a notebook in May 2026. By December it was serving production traf
 ![Hourly requests by region, 15 Nov – 4 Dec](/images/gemma-receipts/05_traffic_by_region.png)
 *Requests per hour. Dark blue is Singapore, light blue (stacked on top) is Sydney. From 26 to 30 Nov the Singapore curve has a flat top at about 40k/hour: that is the most two GPUs could take. After Sydney joined on 1 Dec, the total went past 100k/hour.*
 
-## 1. Getting a 12B model to serve at all (May – Oct)
+## 1. Getting a 12B model to serve at all (Sep – Oct)
 
 **Starting point.** Gemma 3 12B instruct, loaded with `transformers` in a notebook on a T4 (16 GB). It ran out of memory, and when it did fit, generation was slow.
 
@@ -55,7 +55,7 @@ It started as a notebook in May 2026. By December it was serving production traf
 - **Served it in the SageMaker LMI (DJL) container**, with our own `model.py` handler. The handler accepts OpenAI-style chat requests, applies the chat template, enforces a JSON schema through vLLM structured outputs (xgrammar), and strips code fences.
 - **Hardware:** `ml.g6e.xlarge`, one NVIDIA L40S with 48 GB. After the weights, there is room for about 370k tokens of KV cache (fp8).
 
-**First lesson: pin everything.** In June the endpoint began failing with `424` without any change on our side. SageMaker had replaced the instance during maintenance, and the container came up with a different library snapshot, which had a serialization bug for structured-output parameters. Since then, the image is pinned by **digest**, and every build is a versioned package in the SageMaker Model Registry.
+**First lesson: pin everything.** In early October the endpoint began failing with `424` without any change on our side. SageMaker had replaced the instance during maintenance, and the container came up with a different library snapshot, which had a serialization bug for structured-output parameters. Since then, the image is pinned by **digest**, and every build is a versioned package in the SageMaker Model Registry.
 
 ## 2. 30 Oct: a burst, then 100% failures
 
@@ -243,7 +243,7 @@ At our volume (about 3.6B input and 0.25B output tokens a day), Bedrock's per-to
 
 Self-hosting comes out ahead only if **requests per GPU-hour** go up: speculative decoding (about 1.9×), prefix caching (about 75% of prompt tokens are never recomputed), and not running GPUs at night. That is why most of the work above is throughput work, not model work.
 
-## What we would tell ourselves in May
+## What we would tell ourselves in September
 
 1. **Pin the container by digest**, and register every build as a versioned package. Instance maintenance will pick up whatever "latest" happens to be.
 2. **Run load tests with the request shapes callers really send**: streaming, over-length prompts, the slowest prompt type, and bursts.
