@@ -221,7 +221,7 @@ code.g-mp, .g.g-mp { color: var(--mp); background: var(--mp-soft); }
 .quad-h { grid-column: 1 / -1; font: 600 11.5px/1.3 var(--mono); color: var(--tp); padding: 2px 4px; }
 .rep-links { display: grid; grid-template-columns: 34px repeat(4, minmax(0,1fr)); gap: 8px 12px; padding-inline: 6px; }
 .rep-links span { text-align: center; font: 600 11.5px/1.2 var(--mono); color: var(--dp); }
-.rep-links span::before { content: "↕ "; }
+.rep-links span:not(:empty)::before { content: "↕ "; }
 
 /* ---------- one sharded parameter ---------- */
 .shardviz { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); display: grid; gap: 6px; }
