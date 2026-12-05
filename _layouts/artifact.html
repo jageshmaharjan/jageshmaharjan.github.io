@@ -282,6 +282,42 @@ code.g-mp, .g.g-mp { color: var(--mp); background: var(--mp-soft); }
 .prose figure.chart figcaption { font-size: 14px; line-height: 1.55; color: var(--muted); padding-left: 12px; border-left: 3px solid var(--line); }
 .prose figure.chart figcaption em { font-style: normal; }
 
+/* ---------- about page ---------- */
+.focus { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.focus > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); display: grid; gap: 6px; align-content: start; border-top: 4px solid var(--c, var(--accent)); }
+.focus .tp { --c: var(--tp); } .focus .pp { --c: var(--pp); } .focus .dp { --c: var(--dp); } .focus .mp { --c: var(--mp); }
+.focus h3 { margin: 0; font-size: 1.08rem; }
+.focus p { margin: 0; font-size: 14.5px; }
+.focus .reads { font-size: 13.5px; color: var(--muted); }
+.focus .reads a { font-weight: 500; }
+.roles { display: grid; gap: 0; }
+.role { display: grid; grid-template-columns: 150px minmax(0,1fr); gap: 20px; padding-block: 22px; border-top: 1px solid var(--line); }
+.role:first-child { border-top: 0; padding-top: 4px; }
+.role .when { font: 600 12px/1.5 var(--mono); color: var(--muted); padding-top: 4px; }
+.role .when b { display: block; color: var(--accent); font-weight: 600; }
+.role h3 { margin: 0; font-size: 1.15rem; }
+.role .org { color: var(--accent); font-weight: 600; font-size: 15px; margin-top: 2px; }
+.role .stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.role .stack span { font: 500 11.5px/1 var(--mono); padding: 5px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); }
+.role ul { margin: 12px 0 0; padding-left: 1.1em; }
+.role li { font-size: 14.5px; }
+.role li b { color: var(--ink); }
+.writing { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.writing > * { display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); transition: border-color .15s; }
+.writing a:hover { border-color: var(--accent); }
+.writing > * span { font: 600 11.5px/1.3 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.writing > * b { font-family: var(--display); font-size: 16px; line-height: 1.3; }
+.writing > * small { font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 28px; }
+.fact { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 12px; font-size: 14.5px; }
+.fact .when { font: 600 12px/1.6 var(--mono); color: var(--muted); }
+.fact b { color: var(--ink); display: block; }
+.fact span { color: var(--ink-2); }
+.links { display: flex; flex-wrap: wrap; gap: 10px; }
+.links a { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: var(--ink); font-weight: 500; font-size: 14.5px; }
+.links a small { font: 500 12px/1 var(--mono); color: var(--muted); }
+.links a:hover { border-color: var(--accent); }
+
 footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
 
 @media (max-width: 980px) {
@@ -304,7 +340,8 @@ footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border
   .rep-links { display: none; }
   .srow { grid-template-columns: minmax(0,1fr); }
   .srow .to { display: none; }
-  .flow2, .topo { grid-template-columns: minmax(0,1fr); }
+  .flow2, .topo, .focus, .writing, .facts { grid-template-columns: minmax(0,1fr); }
+  .role { grid-template-columns: minmax(0,1fr); gap: 6px; }
   .p2p { padding: 8px 0; }
   .p2p .arrow { transform: rotate(90deg); }
 }
@@ -317,7 +354,7 @@ footer.end { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px; border
 </header>
 
 <section class="hero">
-  <div class="eyebrow"><span>{{ page.date | date: "%-d %B %Y" }}</span>{% if page.kicker %}<span>{{ page.kicker }}</span>{% endif %}</div>
+  <div class="eyebrow">{% if page.date %}<span>{{ page.date | date: "%-d %B %Y" }}</span>{% endif %}{% if page.kicker %}<span>{{ page.kicker }}</span>{% endif %}</div>
   <h1>{% if page.display_title %}{{ page.display_title }}{% else %}{{ page.title }}{% endif %}</h1>
   {% if page.lede %}<p class="lede">{{ page.lede }}</p>{% endif %}
   {% if page.axes %}<div class="axes">
