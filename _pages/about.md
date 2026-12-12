@@ -66,9 +66,9 @@ I work in two main streams. The first is meeting core business metrics: modellin
 <div class="role">
 <div class="when"><b>Jun 2019 – May 2022</b>Singapore</div>
 <div>
-<h3>Software Engineer and Machine Learning Engineer</h3>
+<h3>Co-founder, Software Engineer and Machine Learning Engineer</h3>
 <div class="org">Delvify Singapore</div>
-<p class="summary">I built the backend services and the NLP and vision models behind an e-commerce AI product, and the backend, speech recognition and NLP stack for the Dobby project, from model fine-tuning to optimised serving on Kubernetes.</p>
+<p class="summary">As a co-founder, I built the backend services and the NLP and vision models behind an e-commerce AI product, and the backend, speech recognition and NLP stack for the Dobby project, from model fine-tuning to optimised serving on Kubernetes.</p>
 <div class="stack"><span>Kubeflow</span><span>Kubernetes</span><span>Docker</span><span>Horovod</span><span>TensorFlow</span><span>Keras</span><span>transformers</span><span>TensorRT</span><span>OpenCV</span><span>FastAPI</span><span>Celery · RabbitMQ</span><span>Postgres</span><span>Airflow</span></div>
 <ul>
 <li><b>NLP for e-commerce search.</b> Fine-tuned BERT for named-entity recognition, semantic text search and sentence embeddings, deployed through TF-Serving with similarity-search indexing.</li>
@@ -97,14 +97,14 @@ I work in two main streams. The first is meeting core business metrics: modellin
 </div>
 
 <div class="role">
-<div class="when"><b>Sep 2016 – Jan 2017</b>Beijing</div>
+<div class="when"><b>2015 – 2017</b>Beijing</div>
 <div>
-<h3>Teaching Assistant</h3>
-<div class="org">Tsinghua University · Prof. Ling Feng</div>
-<p class="summary">Teaching assistant for Prof. Ling Feng's course on Distributed Database Management Systems during my master's at Tsinghua.</p>
+<h3>Research Assistant and Teaching Assistant</h3>
+<div class="org">Tsinghua University · Database and Knowledge Engineering Laboratory</div>
+<p class="summary">During my master's at Tsinghua, I was a research assistant in the Database and Knowledge Engineering Laboratory, and a teaching assistant for Prof. Ling Feng's course on Distributed Database Management Systems.</p>
 <ul>
-<li>Guided students through course projects, project presentations and demos.</li>
-<li>Graded assignments for Distributed Database Management Systems.</li>
+<li><b>Research assistant.</b> Worked in the Database and Knowledge Engineering Laboratory throughout my master's.</li>
+<li><b>Teaching assistant (Sep 2016 – Jan 2017).</b> Guided students through course projects, presentations and demos, and graded assignments for Distributed Database Management Systems.</li>
 </ul>
 </div>
 </div>
