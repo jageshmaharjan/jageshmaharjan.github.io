@@ -11,15 +11,18 @@ axes:
   - {c: dp, tag: "100k", text: "requests an hour at peak"}
   - {c: mp, tag: "864 GB/s", text: "the memory bus that bounds decode"}
 tags: [LLM Serving, vLLM, SageMaker, Gemma, PagedAttention, Speculative Decoding, GPU]
+cover: "/images/gemma-receipts/cover.jpg"
+cover_alt: "Self-hosting Gemma 3 12B on NVIDIA L40S: receipt OCR in, strict JSON out, with INT8 W8A8, batch 32, prefix caching and n-gram speculative decoding"
 header:
-  image: "/images/cover.jpg"
+  image: "/images/gemma-receipts/cover.jpg"
+  teaser: "/images/gemma-receipts/cover.jpg"
 excerpt: "Serving a quantized Gemma 3 12B on L40S GPUs: the production incidents, what happens on the GPU for one request, and trying Blackwell"
 ---
 
 This post has three parts:
 
-1. **The production story:** every problem we hit, in the order we hit it, and what fixed it. The charts are Datadog graphs of the real metrics.
-2. **Under the hood:** what actually happens on the GPU for one request, from the tokenizer to the last JSON token. This explains why the fixes in part 1 worked.
+1. **Under the hood:** what actually happens on the GPU for one request, from the tokenizer to the last JSON token. This explains why the fixes in Part 2 work.
+2. **The production story:** every problem we hit, in the order we hit it, and what fixed it. The charts are Datadog graphs of the real metrics.
 3. **Next-generation GPUs:** what we learned trying to move to NVIDIA Blackwell.
 
 > All chart times are **UTC**. Endpoint and resource names are omitted.
@@ -48,208 +51,7 @@ This post has three parts:
 *Requests per hour, all endpoints combined. From 26 to 30 Nov the curve has a flat top at about 40k/hour: that is the most two GPUs could take. After the second endpoint joined on 1 Dec, the total went past 100k/hour.*
 
 
-## Part 1 — The production story
-
-### 1. Getting a 12B model to serve at all (Sep – Oct)
-
-**Starting point.** Gemma 3 12B instruct, loaded with `transformers` in a notebook on a T4 (16 GB). It ran out of memory, and when it did fit, generation was slow.
-
-**What we changed:**
-
-- **Dropped the vision tower.** We only read OCR text. Removing SigLIP and keeping `Gemma3ForCausalLM` saved memory and made the model simpler to quantize.
-- **Quantized to INT8 W8A8** with `llm-compressor`: weights per-channel and static, activations per-token and dynamic, and `lm_head` left in full precision. The weights come to about 12.8 GB.
-- **Switched from `transformers` to vLLM.** The `transformers` handler un-quantized the weights in memory, so we paid for INT8 and still ran at bf16 cost. vLLM has real INT8 matmul kernels for `compressed-tensors`.
-- **Served it in the SageMaker LMI (DJL) container** with our own `model.py` handler. The handler accepts OpenAI-style chat requests, applies the chat template, enforces a JSON schema through vLLM structured outputs (xgrammar), and strips code fences.
-- **Hardware:** `ml.g6e.xlarge`, one NVIDIA L40S with 48 GB.
-
-**First lesson: pin everything.** In early October the endpoint started failing with `424` without any change on our side. SageMaker had replaced the instance during maintenance, and the container came up with a different library snapshot that had a serialization bug for structured-output parameters. Since then, the image is pinned by **digest**, and every build is a versioned package in the SageMaker Model Registry.
-
-### 2. 30 Oct: a burst, then 100% failures
-
-The first real burst of test traffic came through our LiteLLM gateway. Every request failed.
-
-![30 Oct incident](/images/gemma-receipts/01_oct30_keyerror.png)
-*Blue: requests. Orange: 4xx errors. From 08:08 UTC every request failed (105 of 105 in the window), even a one-word "say hi".*
-
-**Root cause.** A race in the older LMI/vLLM rolling-batch code: vLLM returned output under a request ID that the LMI layer had already dropped, which raised `KeyError` inside the batch loop. Prefix caching, guided decoding and five or more concurrent requests together made it likely.
-
-**Fix.** Upgraded the container to LMI with vLLM 0.31. No model or config change was needed. Replaying the burst at 48 req/min with concurrency 5 gave 48/48 successes.
-
-**Side lesson.** The gateway retried each failure and then fell back to an alias of the same endpoint, so 6 failed requests became 48 invocations. A fallback that points back at the same backend makes things worse.
-
-### 3. 5 Nov: one streamed request, two hours down
-
-**What happened.** A caller sent a request with `stream: true`, and the same container log line repeated 51,088 times. On the finished-token path, our output formatter never moved the stream cursor forward. DJL called it again and again, the engine thread starved, the worker died, and the orphaned engine process kept the GPU memory. SageMaker kept reporting the endpoint as `InService`, but it was down for about 2 hours.
-
-**Fix:**
-
-- A one-line formatter fix.
-- Rejecting `stream: true` with a typed error. Callers need the complete JSON anyway, so streaming gives them nothing.
-- A watchdog that restarts the worker on engine errors.
-
-**Lesson.** None of our earlier load tests streamed. **Test with the request shapes callers actually send.**
-
-### 4. 5–11 Nov: the whitespace trap
-
-**Symptom.** A small share of calls ran until `max_tokens` and came back truncated: valid JSON up to a point, followed by thousands of spaces.
-
-**Cause.** Strict JSON-schema decoding can trap the model. If the grammar doesn't allow the token the model wants (say `}` while a required key is still missing), whitespace is still allowed, so the model keeps writing whitespace. At ~40 tokens/s, 3,000 tokens takes longer than SageMaker's 60-second limit.
-
-**What didn't work:** tightening the schemas one at a time (`additionalProperties: false`, `maxLength`, required keys, temperature 0). Each patch closed one loophole and revealed the next.
-
-**What worked:** `disable_any_whitespace` set **at the engine level**:
-
-```
-option.structured_outputs_config={"backend":"xgrammar","disable_any_whitespace":true}
-```
-
-The per-request flag is silently ignored in this vLLM version (Part 2, §9 explains why). After the change, our 20-receipt, 6-step test pack was clean: 135/135.
-
-**A second bug the same week.** Streamed responses through the gateway were cut off early while still reporting a clean `stop`. That was a LiteLLM bug: SageMaker stream chunks were being split in the middle of a record. Upgrading the gateway fixed it.
-
-### 5. One bad prompt breaks the engine for everyone (10 & 19 Nov)
-
-**What happened.** A prompt longer than `max_model_len` was rejected by vLLM. The rejection also took down the other request being admitted in the same step, and after that the engine returned `424` to every request. Health checks still passed, because they only check that the server process is running.
-
-![19 Nov over-length wedge](/images/gemma-receipts/03_nov19_overlength_wedge.png)
-*Orange: 4xx. An 11,975-token prompt arrived at 05:33 UTC against an 8,192-token limit. About 50 minutes of failures followed, until a restart at 06:22 UTC.*
-
-**Fix:**
-
-- `model.py` counts prompt tokens and rejects over-length prompts with a clear `prompt_too_long` error **before they reach the rolling batch**.
-- `max_model_len` raised to **22,528**. Our prompts average about 3.6k tokens; the long tail is about 12k.
-- Every request now logs its effective sampling parameters and prompt token count.
-- A watchdog restarts the worker on engine errors, never on timeouts, and starts once per process.
-
-### 6. 20–22 Nov: real traffic, and the 60-second wall
-
-**What happened.** All receipt prompts moved onto the endpoint, about 4–6 req/s. A single GPU at batch 8 couldn't keep up. Requests waited in the queue, and SageMaker's **60-second limit** for real-time invocations cut them off.
-
-![Timeouts, 20–21 Nov](/images/gemma-receipts/04_nov20_batch8_queue.png)
-*Red: requests that hit the 60 s limit, per hour. They start at about 08:00 UTC on 20 Nov at batch 8. The next day, on batch 32, traffic was higher still.*
-
-**What we changed and learned:**
-
-- **`max_rolling_batch_size` 8 → 32.** Decode is limited by memory bandwidth, so a bigger batch gives far more throughput per GPU for little extra latency per token (Part 2, §6).
-- **Autoscaling on in-flight requests** (`ConcurrentRequestsPerModel`). The account quota was **2** `g6e.xlarge`, so autoscaling couldn't go above 2. It also meant a blue/green deploy had to scale down to 1 first so the new fleet fits.
-- **Streaming and async inference don't help here.** A queued request has no first token yet, so streaming has nothing to send.
-- **A gateway retry multiplies a timeout.** Each timed-out call is retried, adding load to an endpoint that is already full.
-
-![Daily timeouts](/images/gemma-receipts/09_timeouts_daily.png)
-*Timeouts per day, including gateway retries. A peak around 21–23 Nov, a second rise around 27–30 Nov (§7), and close to zero from 2 Dec (§10).*
-
-### 7. 27 Nov: cache-aware routing backfired
-
-**The idea.** Every request in a chain step shares a long instruction prefix, and vLLM's prefix cache already served about 75% of prompt tokens. SageMaker's `PREFIX_AWARE` routing sends requests with the same prefix to the same instance, which should raise the hit rate further.
-
-**What happened.** We set `PrefixLength` to 4096 bytes, which falls inside the shared instructions. So each **prompt type** went to one instance. One type has `max_tokens=5000` and produces long outputs, and all of it landed on the same instance.
-
-![Prefix-aware routing day](/images/gemma-receipts/06_prefix_aware_errors.png)
-*Red: 60 s timeouts. Green: max in-flight requests. From about 01:30 UTC on 27 Nov one instance ran at ~34 s average latency with 640 timeouts in an hour, while the other ran at ~13 s with 1. The spike around 03:00 UTC is the daytime switch back.*
-
-**Fix.** `LEAST_OUTSTANDING_REQUESTS` routing. Both instances got even load, and the cache hit rate stayed at ~75%, because every instance quickly caches every prompt type.
-
-**Lessons:**
-
-- When request cost varies a lot by prompt type, prefix affinity becomes affinity by prompt type.
-- **Don't deploy during the day with a quota of 2.** The switch left one instance carrying all traffic for ~28 minutes, with up to 360 timeouts a minute and two container restarts. Since then: deploy at night, and scale back to 2 right after the switch.
-
-### 8. The gateway's rate limit made traffic bursty
-
-LiteLLM's `rpm` limit counts per **calendar minute**. When load is at the limit, held-back requests all go out together at second 0 of the next minute, so the GPU gets bursts instead of a steady stream.
-
-Under those bursts, SageMaker's `/ping` health check timed out on a full container, and SageMaker killed and restarted it. In the logs this showed up as restarts on a 5-minute grid.
-
-**What we took from it:**
-
-- Size capacity by **concurrency** (in-flight requests per GPU).
-- Treat `rpm` as a rough traffic split between backends, not as a capacity limit.
-
-**Planning figure:** one GPU finishes ~3.8 req/s at 32 in flight under steady load. With bursts, budget ~110–150 requests a minute per GPU.
-
-### 9. A second endpoint, and choosing the autoscaling target
-
-The first endpoint's quota was 2 GPUs, so we added **a second endpoint with its own quota** (up to 10). It has the same model files (checksum-identical), the same routing and its own autoscaling. In the gateway, both endpoints are first-choice backends, and Bedrock is the overflow and fallback.
-
-Our first autoscaling target was **5** in-flight requests per instance. With a batch of 32 that is far too low: it scaled out while the GPU sat mostly idle. We also tried 64, but anything above the batch size just queues.
-
-We settled on **32 per instance**, equal to the batch size:
-
-- **scale out** when in-flight requests stay above 32 for 30 s;
-- **scale in** when they stay below 28.8 for 15 minutes.
-
-![In-flight requests](/images/gemma-receipts/12_concurrency.png)
-*Max in-flight requests on one endpoint over a weekday. Above 32, the endpoint scales out.*
-
-### 10. Speculative decoding: the biggest single gain
-
-**Why.** At batch 32 the GPU was busy almost all day, and the latency tail was still near the 60 s limit. To serve more requests per GPU, each decode step had to produce more than one token.
-
-**What.** vLLM **n-gram speculative decoding**. Extraction output copies a lot from its input (store names, item text, numbers), so the next few tokens can be guessed by finding them in the prompt, with no draft model. The guesses are proposed on the CPU, and the GPU checks 4 of them per step. One line in `serving.properties`:
-
-```
-option.speculative_config={"method":"ngram","num_speculative_tokens":4,"prompt_lookup_max":4,"prompt_lookup_min":2}
-```
-
-**Benchmark** (temporary endpoints, 120 requests per run, concurrency 32):
-
-| | Baseline | n-gram speculative decoding |
-|---|---|---|
-| Requests/s | 1.98 – 2.21 | 3.76 – 3.83 |
-| Output tokens/s | 443 | 842 |
-| p99 latency | 34 – 38 s | 17.5 – 18.6 s |
-| Accuracy (5 passes, ~2,230 checks each) | 94.94% | 94.99% (no measurable change) |
-
-In production the engine accepted **2.5–3.6 tokens per step**. The rollout ran at night with zero errors.
-
-![GPU utilisation](/images/gemma-receipts/07_gpu.png)
-*GPU utilisation of one endpoint. It was at ~100% for all of 1 Dec. From the evening of 1 Dec the second endpoint took a share of the traffic, and speculative decoding went live at about 19:00 UTC. Since then the GPU runs at ~40–80% at the same traffic.*
-
-![CPU utilisation](/images/gemma-receipts/08_cpu.png)
-*CPU, where 100% is one vCPU. The n-gram proposer runs on the CPU, so CPU use doubles from the rollout, from ~60% to ~120%. The work moved from the GPU to otherwise idle CPU.*
-
-![Max model latency](/images/gemma-receipts/10_latency_max.png)
-*Max model latency in seconds. Until 1 Dec it sits at the 60 s limit; afterwards it peaks at 20–45 s.*
-
-**Production latency, before and after** (all requests, one day each):
-
-| | p50 | p90 | p99 | p99.9 |
-|---|---|---|---|---|
-| Before | 6.3 s | 29.5 s | 52.3 s | 64.9 s |
-| After | 5.5 s | 12.4 s | ~21 s | ~26 s |
-
-Timeouts in the morning peak went from 292 to 1.
-
-### 11. Turning the second endpoint off at night
-
-A real-time SageMaker endpoint can't scale to 0 instances, and at night one endpoint can take all of the traffic.
-
-**What we built:** two scheduled Airflow jobs that run every day, including weekends.
-- **15:00 UTC:** remove the autoscaling registration, then delete the second endpoint. The endpoint config and the model are kept.
-- **20:00 UTC:** deploy the same model package again. It's in service ~15 minutes later, before the morning ramp.
-
-![Night shutdown](/images/gemma-receipts/11_night_shutdown.png)
-*Requests per 10 minutes on the second endpoint: zero from 15:00 UTC, back from ~20:15 UTC.*
-
-**Side effect to fix.** While the endpoint is deleted, the gateway still tries it first, gets an error, and falls back to Bedrock. A short gateway cooldown for that backend sends the traffic to the other endpoint instead.
-
-### 12. Why GPUs can look idle at full scale
-
-Autoscaling follows the **maximum** in-flight requests per GPU over 10-second windows, not GPU utilization. It scales in only after **15 unbroken minutes below 28.8**.
-
-The gateway's start-of-minute bursts briefly cross 28.8 every few minutes; the longest quiet stretch we measured was 290 s. So the scale-in clock keeps resetting, and the fleet stays at its maximum while averaging ~13 in flight per GPU.
-
-Two fixes:
-
-- **Raise the target** (e.g. to 45). The fleet then settles where the real load needs it.
-- **Smooth the gateway's traffic,** so each minute's allowance doesn't arrive in one burst.
-
-### 13. Is self-hosting worth it?
-
-At our volume, Bedrock's per-token price was **lower** than keeping enough always-on GPUs for the peak before speculative decoding. Self-hosting comes out ahead only if **requests per GPU-hour** go up: speculative decoding (~1.9×), prefix caching (~75% of prompt tokens never recomputed), and not running GPUs at night. That's why most of this work is throughput work, not model work.
-
-
-## Part 2 — Under the hood: one request, one token, one GPU
+## Part 1 — Under the hood: one request, one token, one GPU
 
 What happens to a receipt-extraction call on one `ml.g6e.xlarge`: through the CPU tokenizer, the L40S's 48 GB of memory, vLLM's paged attention, and continuous batching. The measurements in this part were taken in November at batch 8 and no speculation; "Today" notes give the current numbers.
 
@@ -460,6 +262,207 @@ Prefill cost per request is small thanks to the prefix cache, so the gating reso
 | Horizontal autoscaling | linear in GPUs | live |
 | Smoother arrivals (no per-minute bursts) | fills the idle tail of each minute | open |
 | Faster GPU (H100, Blackwell) | ×2–3.5 per GPU (estimated) | see Part 3 |
+
+
+## Part 2 — The production story
+
+### 1. Getting a 12B model to serve at all (Sep – Oct)
+
+**Starting point.** Gemma 3 12B instruct, loaded with `transformers` in a notebook on a T4 (16 GB). It ran out of memory, and when it did fit, generation was slow.
+
+**What we changed:**
+
+- **Dropped the vision tower.** We only read OCR text. Removing SigLIP and keeping `Gemma3ForCausalLM` saved memory and made the model simpler to quantize.
+- **Quantized to INT8 W8A8** with `llm-compressor`: weights per-channel and static, activations per-token and dynamic, and `lm_head` left in full precision. The weights come to about 12.8 GB.
+- **Switched from `transformers` to vLLM.** The `transformers` handler un-quantized the weights in memory, so we paid for INT8 and still ran at bf16 cost. vLLM has real INT8 matmul kernels for `compressed-tensors`.
+- **Served it in the SageMaker LMI (DJL) container** with our own `model.py` handler. The handler accepts OpenAI-style chat requests, applies the chat template, enforces a JSON schema through vLLM structured outputs (xgrammar), and strips code fences.
+- **Hardware:** `ml.g6e.xlarge`, one NVIDIA L40S with 48 GB.
+
+**First lesson: pin everything.** In early October the endpoint started failing with `424` without any change on our side. SageMaker had replaced the instance during maintenance, and the container came up with a different library snapshot that had a serialization bug for structured-output parameters. Since then, the image is pinned by **digest**, and every build is a versioned package in the SageMaker Model Registry.
+
+### 2. 30 Oct: a burst, then 100% failures
+
+The first real burst of test traffic came through our LiteLLM gateway. Every request failed.
+
+![30 Oct incident](/images/gemma-receipts/01_oct30_keyerror.png)
+*Blue: requests. Orange: 4xx errors. From 08:08 UTC every request failed (105 of 105 in the window), even a one-word "say hi".*
+
+**Root cause.** A race in the older LMI/vLLM rolling-batch code: vLLM returned output under a request ID that the LMI layer had already dropped, which raised `KeyError` inside the batch loop. Prefix caching, guided decoding and five or more concurrent requests together made it likely.
+
+**Fix.** Upgraded the container to LMI with vLLM 0.31. No model or config change was needed. Replaying the burst at 48 req/min with concurrency 5 gave 48/48 successes.
+
+**Side lesson.** The gateway retried each failure and then fell back to an alias of the same endpoint, so 6 failed requests became 48 invocations. A fallback that points back at the same backend makes things worse.
+
+### 3. 5 Nov: one streamed request, two hours down
+
+**What happened.** A caller sent a request with `stream: true`, and the same container log line repeated 51,088 times. On the finished-token path, our output formatter never moved the stream cursor forward. DJL called it again and again, the engine thread starved, the worker died, and the orphaned engine process kept the GPU memory. SageMaker kept reporting the endpoint as `InService`, but it was down for about 2 hours.
+
+**Fix:**
+
+- A one-line formatter fix.
+- Rejecting `stream: true` with a typed error. Callers need the complete JSON anyway, so streaming gives them nothing.
+- A watchdog that restarts the worker on engine errors.
+
+**Lesson.** None of our earlier load tests streamed. **Test with the request shapes callers actually send.**
+
+### 4. 5–11 Nov: the whitespace trap
+
+**Symptom.** A small share of calls ran until `max_tokens` and came back truncated: valid JSON up to a point, followed by thousands of spaces.
+
+**Cause.** Strict JSON-schema decoding can trap the model. If the grammar doesn't allow the token the model wants (say `}` while a required key is still missing), whitespace is still allowed, so the model keeps writing whitespace. At ~40 tokens/s, 3,000 tokens takes longer than SageMaker's 60-second limit.
+
+**What didn't work:** tightening the schemas one at a time (`additionalProperties: false`, `maxLength`, required keys, temperature 0). Each patch closed one loophole and revealed the next.
+
+**What worked:** `disable_any_whitespace` set **at the engine level**:
+
+```
+option.structured_outputs_config={"backend":"xgrammar","disable_any_whitespace":true}
+```
+
+The per-request flag is silently ignored in this vLLM version (Part 1, §9 explains why). After the change, our 20-receipt, 6-step test pack was clean: 135/135.
+
+**A second bug the same week.** Streamed responses through the gateway were cut off early while still reporting a clean `stop`. That was a LiteLLM bug: SageMaker stream chunks were being split in the middle of a record. Upgrading the gateway fixed it.
+
+### 5. One bad prompt breaks the engine for everyone (10 & 19 Nov)
+
+**What happened.** A prompt longer than `max_model_len` was rejected by vLLM. The rejection also took down the other request being admitted in the same step, and after that the engine returned `424` to every request. Health checks still passed, because they only check that the server process is running.
+
+![19 Nov over-length wedge](/images/gemma-receipts/03_nov19_overlength_wedge.png)
+*Orange: 4xx. An 11,975-token prompt arrived at 05:33 UTC against an 8,192-token limit. About 50 minutes of failures followed, until a restart at 06:22 UTC.*
+
+**Fix:**
+
+- `model.py` counts prompt tokens and rejects over-length prompts with a clear `prompt_too_long` error **before they reach the rolling batch**.
+- `max_model_len` raised to **22,528**. Our prompts average about 3.6k tokens; the long tail is about 12k.
+- Every request now logs its effective sampling parameters and prompt token count.
+- A watchdog restarts the worker on engine errors, never on timeouts, and starts once per process.
+
+### 6. 20–22 Nov: real traffic, and the 60-second wall
+
+**What happened.** All receipt prompts moved onto the endpoint, about 4–6 req/s. A single GPU at batch 8 couldn't keep up. Requests waited in the queue, and SageMaker's **60-second limit** for real-time invocations cut them off.
+
+![Timeouts, 20–21 Nov](/images/gemma-receipts/04_nov20_batch8_queue.png)
+*Red: requests that hit the 60 s limit, per hour. They start at about 08:00 UTC on 20 Nov at batch 8. The next day, on batch 32, traffic was higher still.*
+
+**What we changed and learned:**
+
+- **`max_rolling_batch_size` 8 → 32.** Decode is limited by memory bandwidth, so a bigger batch gives far more throughput per GPU for little extra latency per token (Part 1, §6).
+- **Autoscaling on in-flight requests** (`ConcurrentRequestsPerModel`). The account quota was **2** `g6e.xlarge`, so autoscaling couldn't go above 2. It also meant a blue/green deploy had to scale down to 1 first so the new fleet fits.
+- **Streaming and async inference don't help here.** A queued request has no first token yet, so streaming has nothing to send.
+- **A gateway retry multiplies a timeout.** Each timed-out call is retried, adding load to an endpoint that is already full.
+
+![Daily timeouts](/images/gemma-receipts/09_timeouts_daily.png)
+*Timeouts per day, including gateway retries. A peak around 21–23 Nov, a second rise around 27–30 Nov (§7), and close to zero from 2 Dec (§10).*
+
+### 7. 27 Nov: cache-aware routing backfired
+
+**The idea.** Every request in a chain step shares a long instruction prefix, and vLLM's prefix cache already served about 75% of prompt tokens. SageMaker's `PREFIX_AWARE` routing sends requests with the same prefix to the same instance, which should raise the hit rate further.
+
+**What happened.** We set `PrefixLength` to 4096 bytes, which falls inside the shared instructions. So each **prompt type** went to one instance. One type has `max_tokens=5000` and produces long outputs, and all of it landed on the same instance.
+
+![Prefix-aware routing day](/images/gemma-receipts/06_prefix_aware_errors.png)
+*Red: 60 s timeouts. Green: max in-flight requests. From about 01:30 UTC on 27 Nov one instance ran at ~34 s average latency with 640 timeouts in an hour, while the other ran at ~13 s with 1. The spike around 03:00 UTC is the daytime switch back.*
+
+**Fix.** `LEAST_OUTSTANDING_REQUESTS` routing. Both instances got even load, and the cache hit rate stayed at ~75%, because every instance quickly caches every prompt type.
+
+**Lessons:**
+
+- When request cost varies a lot by prompt type, prefix affinity becomes affinity by prompt type.
+- **Don't deploy during the day with a quota of 2.** The switch left one instance carrying all traffic for ~28 minutes, with up to 360 timeouts a minute and two container restarts. Since then: deploy at night, and scale back to 2 right after the switch.
+
+### 8. The gateway's rate limit made traffic bursty
+
+LiteLLM's `rpm` limit counts per **calendar minute**. When load is at the limit, held-back requests all go out together at second 0 of the next minute, so the GPU gets bursts instead of a steady stream.
+
+Under those bursts, SageMaker's `/ping` health check timed out on a full container, and SageMaker killed and restarted it. In the logs this showed up as restarts on a 5-minute grid.
+
+**What we took from it:**
+
+- Size capacity by **concurrency** (in-flight requests per GPU).
+- Treat `rpm` as a rough traffic split between backends, not as a capacity limit.
+
+**Planning figure:** one GPU finishes ~3.8 req/s at 32 in flight under steady load. With bursts, budget ~110–150 requests a minute per GPU.
+
+### 9. A second endpoint, and choosing the autoscaling target
+
+The first endpoint's quota was 2 GPUs, so we added **a second endpoint with its own quota** (up to 10). It has the same model files (checksum-identical), the same routing and its own autoscaling. In the gateway, both endpoints are first-choice backends, and Bedrock is the overflow and fallback.
+
+Our first autoscaling target was **5** in-flight requests per instance. With a batch of 32 that is far too low: it scaled out while the GPU sat mostly idle. We also tried 64, but anything above the batch size just queues.
+
+We settled on **32 per instance**, equal to the batch size:
+
+- **scale out** when in-flight requests stay above 32 for 30 s;
+- **scale in** when they stay below 28.8 for 15 minutes.
+
+![In-flight requests](/images/gemma-receipts/12_concurrency.png)
+*Max in-flight requests on one endpoint over a weekday. Above 32, the endpoint scales out.*
+
+### 10. Speculative decoding: the biggest single gain
+
+**Why.** At batch 32 the GPU was busy almost all day, and the latency tail was still near the 60 s limit. To serve more requests per GPU, each decode step had to produce more than one token.
+
+**What.** vLLM **n-gram speculative decoding**. Extraction output copies a lot from its input (store names, item text, numbers), so the next few tokens can be guessed by finding them in the prompt, with no draft model. The guesses are proposed on the CPU, and the GPU checks 4 of them per step. One line in `serving.properties`:
+
+```
+option.speculative_config={"method":"ngram","num_speculative_tokens":4,"prompt_lookup_max":4,"prompt_lookup_min":2}
+```
+
+**Benchmark** (temporary endpoints, 120 requests per run, concurrency 32):
+
+| | Baseline | n-gram speculative decoding |
+|---|---|---|
+| Requests/s | 1.98 – 2.21 | 3.76 – 3.83 |
+| Output tokens/s | 443 | 842 |
+| p99 latency | 34 – 38 s | 17.5 – 18.6 s |
+| Accuracy (5 passes, ~2,230 checks each) | 94.94% | 94.99% (no measurable change) |
+
+In production the engine accepted **2.5–3.6 tokens per step**. The rollout ran at night with zero errors.
+
+![GPU utilisation](/images/gemma-receipts/07_gpu.png)
+*GPU utilisation of one endpoint. It was at ~100% for all of 1 Dec. From the evening of 1 Dec the second endpoint took a share of the traffic, and speculative decoding went live at about 19:00 UTC. Since then the GPU runs at ~40–80% at the same traffic.*
+
+![CPU utilisation](/images/gemma-receipts/08_cpu.png)
+*CPU, where 100% is one vCPU. The n-gram proposer runs on the CPU, so CPU use doubles from the rollout, from ~60% to ~120%. The work moved from the GPU to otherwise idle CPU.*
+
+![Max model latency](/images/gemma-receipts/10_latency_max.png)
+*Max model latency in seconds. Until 1 Dec it sits at the 60 s limit; afterwards it peaks at 20–45 s.*
+
+**Production latency, before and after** (all requests, one day each):
+
+| | p50 | p90 | p99 | p99.9 |
+|---|---|---|---|---|
+| Before | 6.3 s | 29.5 s | 52.3 s | 64.9 s |
+| After | 5.5 s | 12.4 s | ~21 s | ~26 s |
+
+Timeouts in the morning peak went from 292 to 1.
+
+### 11. Turning the second endpoint off at night
+
+A real-time SageMaker endpoint can't scale to 0 instances, and at night one endpoint can take all of the traffic.
+
+**What we built:** two scheduled Airflow jobs that run every day, including weekends.
+- **15:00 UTC:** remove the autoscaling registration, then delete the second endpoint. The endpoint config and the model are kept.
+- **20:00 UTC:** deploy the same model package again. It's in service ~15 minutes later, before the morning ramp.
+
+![Night shutdown](/images/gemma-receipts/11_night_shutdown.png)
+*Requests per 10 minutes on the second endpoint: zero from 15:00 UTC, back from ~20:15 UTC.*
+
+**Side effect to fix.** While the endpoint is deleted, the gateway still tries it first, gets an error, and falls back to Bedrock. A short gateway cooldown for that backend sends the traffic to the other endpoint instead.
+
+### 12. Why GPUs can look idle at full scale
+
+Autoscaling follows the **maximum** in-flight requests per GPU over 10-second windows, not GPU utilization. It scales in only after **15 unbroken minutes below 28.8**.
+
+The gateway's start-of-minute bursts briefly cross 28.8 every few minutes; the longest quiet stretch we measured was 290 s. So the scale-in clock keeps resetting, and the fleet stays at its maximum while averaging ~13 in flight per GPU.
+
+Two fixes:
+
+- **Raise the target** (e.g. to 45). The fleet then settles where the real load needs it.
+- **Smooth the gateway's traffic,** so each minute's allowance doesn't arrive in one burst.
+
+### 13. Is self-hosting worth it?
+
+At our volume, Bedrock's per-token price was **lower** than keeping enough always-on GPUs for the peak before speculative decoding. Self-hosting comes out ahead only if **requests per GPU-hour** go up: speculative decoding (~1.9×), prefix caching (~75% of prompt tokens never recomputed), and not running GPUs at night. That's why most of this work is throughput work, not model work.
 
 
 ## Part 3 — Trying Blackwell GPUs
