@@ -1,0 +1,52 @@
+<svg viewBox="0 0 720 270" role="img" aria-label="48 GB memory layout bar" xmlns="http://www.w3.org/2000/svg" style="font-family:'JetBrains Mono',Menlo,monospace; font-size:11px; color:#1a1d22;">
+  <rect x="0" y="0" width="720" height="270" fill="#faf6ef"/>
+  <defs>
+    <pattern id="hatchLight" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-opacity="0.22" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <g font-size="10.5" fill="currentColor" opacity="0.85">
+    <line x1="40" y1="46" x2="590" y2="46" stroke="currentColor" opacity="0.5"/>
+    <line x1="40" y1="42" x2="40" y2="50" stroke="currentColor" opacity="0.5"/>
+    <line x1="590" y1="42" x2="590" y2="50" stroke="currentColor" opacity="0.5"/>
+    <text x="315" y="34" text-anchor="middle" opacity="0.9" font-weight="600">nvidia-smi "used" ≈ 40 GiB / 48 GiB = ~83%</text>
+  </g>
+  <line x1="40" y1="155" x2="700" y2="155" stroke="currentColor" stroke-opacity="0.35"/>
+  <rect x="40" y="75" width="165" height="70" fill="#b1711b" opacity="0.88"/>
+  <text x="122" y="112" text-anchor="middle" fill="white" font-weight="600" font-size="13">Weights (INT8)</text>
+  <text x="122" y="130" text-anchor="middle" fill="white" opacity="0.9">~12 GB</text>
+  <rect x="205" y="75" width="27" height="70" fill="#4a4a4a" opacity="0.68"/>
+  <g font-size="10.5" fill="currentColor" opacity="0.85" text-anchor="middle">
+    <text x="218" y="67">framework</text>
+    <text x="218" y="58" opacity="0.65">+ activations ~2 GB</text>
+  </g>
+  <rect x="232" y="75" width="358" height="70" fill="#2f7498" opacity="0.88"/>
+  <text x="411" y="112" text-anchor="middle" fill="white" font-weight="600" font-size="13">KV cache pool</text>
+  <text x="411" y="130" text-anchor="middle" fill="white" opacity="0.9">~26 GB · pre-allocated block pool</text>
+  <rect x="590" y="75" width="110" height="70" fill="url(#hatchLight)" opacity="0.55"/>
+  <text x="645" y="112" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="11">headroom</text>
+  <text x="645" y="130" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">CUDA + safety ~8 GB</text>
+  <g fill="currentColor" opacity="0.75" text-anchor="middle">
+    <text x="40" y="175">0</text>
+    <text x="205" y="175">12</text>
+    <text x="370" y="175">24</text>
+    <text x="535" y="175">36</text>
+    <text x="700" y="175">48 GB</text>
+  </g>
+  <g font-size="10" fill="currentColor" opacity="0.7">
+    <line x1="40" y1="198" x2="590" y2="198" stroke="currentColor" opacity="0.4"/>
+    <line x1="40" y1="194" x2="40" y2="202" stroke="currentColor" opacity="0.4"/>
+    <line x1="590" y1="194" x2="590" y2="202" stroke="currentColor" opacity="0.4"/>
+    <text x="315" y="214" text-anchor="middle">vLLM reservation = 0.9 × 44.53 GiB usable = 40.07 GiB target (weights + activations + KV)</text>
+  </g>
+  <g transform="translate(40, 244)" font-size="11" fill="currentColor">
+    <g>
+      <rect width="12" height="12" y="-10" fill="#b1711b"/>
+      <text x="20" y="0">weights: ~12 GB, read once per decode step</text>
+    </g>
+    <g transform="translate(360, 0)">
+      <rect width="12" height="12" y="-10" fill="#2f7498"/>
+      <text x="20" y="0">KV cache: ~26 GB, pre-allocated as fixed block pool</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,56 @@
+<svg viewBox="0 0 720 240" role="img" aria-label="PagedAttention block table" xmlns="http://www.w3.org/2000/svg" style="font-family:'JetBrains Mono',Menlo,monospace; font-size:11px; color:#1a1d22;">
+  <rect x="0" y="0" width="720" height="240" fill="#faf6ef"/>
+  <defs>
+    <pattern id="hatchLight" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-opacity="0.22" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <text x="10" y="24" fill="currentColor" font-weight="600">Request R₃'s block table</text>
+  <g transform="translate(10, 36)">
+    <rect width="700" height="36" fill="none" stroke="currentColor" opacity="0.3"/>
+    <g text-anchor="middle" fill="currentColor" font-size="11">
+      <g transform="translate(26, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">42</text></g>
+      <g transform="translate(74, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">189</text></g>
+      <g transform="translate(122, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">7</text></g>
+      <g transform="translate(170, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">1013</text></g>
+      <g transform="translate(218, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">441</text></g>
+      <g transform="translate(266, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">892</text></g>
+      <g transform="translate(314, 23)"><rect x="-22" y="-14" width="44" height="22" fill="#b1711b" opacity="0.75" rx="2"/><text fill="white">2305</text></g>
+      <g transform="translate(362, 23)" opacity="0.45"><rect x="-22" y="-14" width="44" height="22" fill="currentColor" opacity="0.25" rx="2"/><text>…</text></g>
+      <g transform="translate(600, 23)"><rect x="-30" y="-14" width="60" height="22" fill="#2f7498" opacity="0.9" rx="2"/><text fill="white" font-size="10.5">newest</text></g>
+      <g transform="translate(660, 23)"><rect x="-26" y="-14" width="52" height="22" fill="url(#hatchLight)" opacity="0.7" rx="2"/><text fill="currentColor" opacity="0.7" font-size="10.5">free</text></g>
+    </g>
+  </g>
+  <text x="10" y="92" font-size="11" fill="currentColor" opacity="0.7">Each entry points to a 16-token block in the pool; blocks are not contiguous.</text>
+  <text x="10" y="128" fill="currentColor" font-weight="600">Physical KV pool (slice)</text>
+  <g transform="translate(10, 140)">
+    <g transform="translate(0, 0)"><rect width="68" height="22" fill="#b1711b" opacity="0.4"/><text x="34" y="15" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="10.5">R₁·b₀</text></g>
+    <g transform="translate(70, 0)"><rect width="68" height="22" fill="#b1711b" opacity="0.7"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">R₃·b₂</text></g>
+    <g transform="translate(140, 0)"><rect width="68" height="22" fill="#4a8d3b" opacity="0.6"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">shared prefix</text></g>
+    <g transform="translate(210, 0)"><rect width="68" height="22" fill="#4a8d3b" opacity="0.6"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">shared prefix</text></g>
+    <g transform="translate(280, 0)"><rect width="68" height="22" fill="#b1711b" opacity="0.4"/><text x="34" y="15" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="10.5">R₂·b₁</text></g>
+    <g transform="translate(350, 0)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+    <g transform="translate(420, 0)"><rect width="68" height="22" fill="#b1711b" opacity="0.4"/><text x="34" y="15" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="10.5">R₂·b₃</text></g>
+    <g transform="translate(490, 0)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+    <g transform="translate(560, 0)"><rect width="68" height="22" fill="#b1711b" opacity="0.7"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">R₃·b₀</text></g>
+    <g transform="translate(630, 0)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+    <g transform="translate(0, 26)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+    <g transform="translate(70, 26)"><rect width="68" height="22" fill="#4a8d3b" opacity="0.6"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">shared prefix</text></g>
+    <g transform="translate(140, 26)"><rect width="68" height="22" fill="#b1711b" opacity="0.4"/><text x="34" y="15" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="10.5">R₁·b₄</text></g>
+    <g transform="translate(210, 26)"><rect width="68" height="22" fill="#b1711b" opacity="0.7"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">R₃·b₅</text></g>
+    <g transform="translate(280, 26)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+    <g transform="translate(350, 26)"><rect width="68" height="22" fill="#b1711b" opacity="0.4"/><text x="34" y="15" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="10.5">R₁·b₈</text></g>
+    <g transform="translate(420, 26)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+    <g transform="translate(490, 26)"><rect width="68" height="22" fill="#b1711b" opacity="0.7"/><text x="34" y="15" text-anchor="middle" fill="white" font-size="10.5">R₃·b₉</text></g>
+    <g transform="translate(560, 26)"><rect width="68" height="22" fill="#b1711b" opacity="0.4"/><text x="34" y="15" text-anchor="middle" fill="currentColor" opacity="0.8" font-size="10.5">R₂·b₂</text></g>
+    <g transform="translate(630, 26)"><rect width="68" height="22" fill="url(#hatchLight)" opacity="0.6"/></g>
+  </g>
+  <g transform="translate(10, 215)" font-size="11">
+    <rect width="12" height="12" y="-10" fill="#b1711b" opacity="0.7"/>
+    <text x="20" y="0" fill="currentColor">live block</text>
+    <rect x="120" width="12" height="12" y="-10" fill="#4a8d3b" opacity="0.6"/>
+    <text x="140" y="0" fill="currentColor">shared prefix block</text>
+    <rect x="290" width="12" height="12" y="-10" fill="url(#hatchLight)" opacity="0.6"/>
+    <text x="310" y="0" fill="currentColor">free</text>
+  </g>
+</svg>
